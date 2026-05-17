@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>V2-Modell – Das faule Wort</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: system-ui, sans-serif; background: #f5f4f0; color: #1a1a1a; padding: 1.5rem 1rem; }
+#app { max-width: 720px; margin: 0 auto; }
+h2 { font-size: 20px; font-weight: 500; margin-bottom: 0.25rem; }
+.subtitle { font-size: 14px; color: #666; margin-bottom: 1.5rem; }
+
+.word-bank-label { font-size: 13px; color: #666; margin-bottom: 8px; }
+.word-bank { display: flex; flex-wrap: wrap; gap: 8px; min-height: 44px; padding: 10px; border: 1px solid #ddd; border-radius: 8px; background: #eeeee8; margin-bottom: 1.5rem; }
+
+.word-card { display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 8px; font-size: 15px; font-weight: 500; cursor: grab; user-select: none; border: 1px solid #ccc; background: #fff; color: #1a1a1a; transition: opacity 0.15s, transform 0.15s; }
+.word-card:active { cursor: grabbing; transform: scale(1.05); }
+.word-card.verb { background: #FAECE7; color: #993C1D; border-color: #F0997B; }
+.word-card.dragging { opacity: 0.4; }
+
+.model-outer { display: flex; justify-content: center; margin-bottom: 1.5rem; }
+.model-wrap { display: flex; flex-direction: column; align-items: center; }
+.rotation-hint { font-size: 12px; color: #888; margin-bottom: 8px; }
+
+.label-row { display: flex; align-items: flex-end; gap: 0; margin-bottom: 4px; }
+.lbl-cell { text-align: center; font-size: 11px; color: #888; font-weight: 500; white-space: nowrap; }
+.lbl-cell.verb-lbl { color: #993C1D; }
+
+.plank-row { display: flex; align-items: center; }
+.plank { height: 18px; width: 50px; background: #D3D1C7; border-top: 1px solid #B4B2A9; border-bottom: 1px solid #B4B2A9; }
+
+.disc { width: 130px; height: 130px; border-radius: 50%; border: 1px solid #ccc; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; transition: transform 0.5s cubic-bezier(0.4,0,0.2,1), background 0.2s; }
+.disc.verb-disc { background: #FAECE7; border: 2px solid #F0997B; width: 150px; height: 150px; }
+.disc.drop-target { border-color: #378ADD; background: #E6F1FB; }
+.disc.verb-disc.drop-target { background: #F5C4B3; }
+
+.disc .pos-label { font-size: 11px; color: #888; }
+.disc .chair-icon { font-size: 20px; }
+.disc .slot-word { font-size: 14px; font-weight: 500; color: #1a1a1a; text-align: center; padding: 0 6px; line-height: 1.2; }
+.disc.verb-disc .slot-word { color: #993C1D; }
+.disc .remove-btn { font-size: 10px; color: #888; cursor: pointer; background: none; border: none; padding: 0; text-decoration: underline; }
+
+.pivot-base { display: flex; flex-direction: column; align-items: center; margin-top: -4px; }
+.pivot-dot { width: 10px; height: 10px; border-radius: 50%; background: #888; }
+.pedestal { width: 24px; height: 36px; background: #B4B2A9; border-radius: 2px; border: 1px solid #888; }
+
+.rotate-btns { display: flex; gap: 8px; margin-top: 12px; }
+.rotate-btn { padding: 6px 16px; font-size: 13px; border: 1px solid #ccc; border-radius: 8px; background: #fff; color: #1a1a1a; cursor: pointer; }
+.rotate-btn:hover { background: #eee; }
+
+.sentence-display { background: #eeeee8; border-radius: 8px; border: 1px solid #ddd; padding: 12px 16px; margin-bottom: 1.5rem; }
+.sent-label { font-size: 12px; color: #888; margin-bottom: 4px; }
+.sent-text { font-size: 16px; font-weight: 500; min-height: 24px; }
+.sent-text .verb-word { color: #993C1D; }
+
+.input-section { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 1rem; }
+.input-section input { flex: 1; min-width: 140px; font-size: 14px; padding: 8px 12px; border: 1px solid #ccc; border-radius: 8px; background: #fff; color: #1a1a1a; }
+.input-section select { font-size: 14px; padding: 8px 10px; border: 1px solid #ccc; border-radius: 8px; background: #fff; color: #1a1a1a; }
+.input-section button { padding: 8px 16px; font-size: 14px; border: 1px solid #ccc; border-radius: 8px; background: #fff; cursor: pointer; }
+.input-section button:hover { background: #eee; }
+.clear-btn { font-size: 13px; color: #888; background: none; border: none; cursor: pointer; text-decoration: underline; }
+</style>
+</head>
+<body>
+<div id="app">
+  <h2>Digitales V2-Modell</h2>
+  <p class="subtitle">Das faule Wort — Verbzweitstellung interaktiv entdecken</p>
+
+  <div class="word-bank-label">Wortkarten — ziehe sie auf die Scheiben:</div>
+  <div class="word-bank" id="wordBank"></div>
+
+  <div class="model-outer">
+    <div class="model-wrap">
+      <div class="rotation-hint">↺ Modell drehbar</div>
+      <div class="label-row" id="labelRow">
+        <div class="lbl-cell" style="width:130px;">Position 1 — Vorfeld</div>
+        <div style="width:50px;"></div>
+        <div class="lbl-cell verb-lbl" style="width:150px;">Position 2 — Verb ☁</div>
+        <div style="width:50px;"></div>
+        <div class="lbl-cell" style="width:130px;">Position 3 — Nachfeld</div>
+      </div>
+      <div class="plank-row" id="plankRow">
+        <div><div class="disc" id="disc0" data-slot="0"></div></div>
+        <div class="plank"></div>
+        <div><div class="disc verb-disc" id="disc1" data-slot="1"></div></div>
+        <div class="plank"></div>
+        <div><div class="disc" id="disc2" data-slot="2"></div></div>
+      </div>
+      <div class="pivot-base">
+        <div class="pivot-dot"></div>
+        <div class="pedestal"></div>
+      </div>
+      <div class="rotate-btns">
+        <button class="rotate-btn" onclick="rotateModel(-1)">↺ Links drehen</button>
+        <button class="rotate-btn" onclick="rotateModel(1)">↻ Rechts drehen</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sentence-display">
+    <div class="sent-label">Ergebnis-Satz:</div>
+    <div class="sent-text" id="sentenceOut">—</div>
+  </div>
+
+  <div class="word-bank-label">Neue Wortkarte hinzufügen:</div>
+  <div class="input-section">
+    <input type="text" id="newWord" placeholder="Wort eingeben..." />
+    <select id="wordType">
+      <option value="other">Satzglied</option>
+      <option value="verb">Verb (faules Wort)</option>
+    </select>
+    <button onclick="addWord()">+ Hinzufügen</button>
+    <button class="clear-btn" onclick="clearAll()">Alles zurücksetzen</button>
+  </div>
+</div>
+
+<script>
+const DEFAULT_WORDS = [
+  { id: 1, text: 'Ich', type: 'other' },
+  { id: 2, text: 'kaufe', type: 'verb' },
+  { id: 3, text: 'Schokolade', type: 'other' },
+  { id: 4, text: 'Eis', type: 'other' },
+  { id: 5, text: '?', type: 'other' },
+];
+
+let words = DEFAULT_WORDS.map(w => ({...w}));
+let slots = [null, null, null];
+let nextId = 6;
+let totalAngle = 0;
+let dragId = null;
+
+function getWord(id) { return words.find(w => w.id === id); }
+
+function renderBank() {
+  const bank = document.getElementById('wordBank');
+  bank.innerHTML = '';
+  const used = slots.filter(Boolean);
+  words.forEach(w => {
+    if (used.includes(w.id)) return;
+    const el = document.createElement('div');
+    el.className = 'word-card' + (w.type === 'verb' ? ' verb' : '');
+    el.textContent = w.text;
+    el.draggable = true;
+    el.dataset.id = w.id;
+    el.addEventListener('dragstart', e => { dragId = parseInt(e.target.dataset.id); e.target.classList.add('dragging'); });
+    el.addEventListener('dragend', e => e.target.classList.remove('dragging'));
+    bank.appendChild(el);
+  });
+}
+
+function renderDiscs() {
+  for (let i = 0; i < 3; i++) {
+    const disc = document.getElementById('disc' + i);
+    const word = slots[i] ? getWord(slots[i]) : null;
+    disc.innerHTML = '';
+    if (i === 1) {
+      const icon = document.createElement('div');
+      icon.className = 'chair-icon';
+      icon.textContent = '🪑';
+      disc.appendChild(icon);
+      const pos = document.createElement('div');
+      pos.className = 'pos-label';
+      pos.textContent = 'bequemer Stuhl';
+      disc.appendChild(pos);
+    }
+    if (word) {
+      const sw = document.createElement('div');
+      sw.className = 'slot-word';
+      sw.textContent = word.text;
+      disc.appendChild(sw);
+      const rb = document.createElement('button');
+      rb.className = 'remove-btn';
+      rb.textContent = '× entfernen';
+      rb.onclick = () => { slots[i] = null; render(); };
+      disc.appendChild(rb);
+    }
+    disc.addEventListener('dragover', e => { e.preventDefault(); disc.classList.add('drop-target'); });
+    disc.addEventListener('dragleave', () => disc.classList.remove('drop-target'));
+    disc.addEventListener('drop', e => {
+      e.preventDefault();
+      disc.classList.remove('drop-target');
+      if (!dragId) return;
+      for (let j = 0; j < 3; j++) { if (slots[j] === dragId) slots[j] = null; }
+      slots[i] = dragId;
+      dragId = null;
+      render();
+    });
+  }
+}
+
+function renderSentence() {
+  const out = document.getElementById('sentenceOut');
+  const parts = [0,1,2].map(i => {
+    if (!slots[i]) return null;
+    const w = getWord(slots[i]);
+    return i === 1 ? `<span class="verb-word">${w.text}</span>` : w.text;
+  }).filter(Boolean);
+  out.innerHTML = parts.length ? parts.join(' ') : '—';
+}
+
+function render() { renderBank(); renderDiscs(); renderSentence(); }
+
+document.getElementById('wordBank').addEventListener('dragover', e => e.preventDefault());
+document.getElementById('wordBank').addEventListener('drop', e => {
+  e.preventDefault();
+  if (!dragId) return;
+  for (let i = 0; i < 3; i++) { if (slots[i] === dragId) slots[i] = null; }
+  dragId = null;
+  render();
+});
+
+function rotateModel(dir) {
+  totalAngle += dir * 180;
+  const row = document.getElementById('plankRow');
+  row.style.transition = 'transform 0.5s cubic-bezier(0.4,0,0.2,1)';
+  row.style.transform = `rotate(${totalAngle}deg)`;
+  for (let i = 0; i < 3; i++) {
+    const disc = document.getElementById('disc' + i);
+    disc.style.transition = 'transform 0.5s cubic-bezier(0.4,0,0.2,1)';
+    disc.style.transform = `rotate(${-totalAngle}deg)`;
+  }
+}
+
+function addWord() {
+  const input = document.getElementById('newWord');
+  const type = document.getElementById('wordType').value;
+  const text = input.value.trim();
+  if (!text) return;
+  words.push({ id: nextId++, text, type });
+  input.value = '';
+  render();
+}
+
+document.getElementById('newWord').addEventListener('keydown', e => { if (e.key === 'Enter') addWord(); });
+
+function clearAll() {
+  words = DEFAULT_WORDS.map(w => ({...w}));
+  slots = [null, null, null];
+  nextId = 6;
+  totalAngle = 0;
+  const row = document.getElementById('plankRow');
+  row.style.transition = 'none';
+  row.style.transform = '';
+  for (let i = 0; i < 3; i++) {
+    const d = document.getElementById('disc' + i);
+    d.style.transition = 'none';
+    d.style.transform = '';
+  }
+  render();
+}
+
+render();
+</script>
+</body>
+</html>
